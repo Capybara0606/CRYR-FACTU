@@ -13,3 +13,35 @@ export function longVideoQuote(minutes){
   const step=Math.floor((minutes-15)/5);
   return {from:15+step*5,to:20+step*5,price:60+step*5};
 }
+
+
+export function summarizeInvoices(invoices, view, rate=null){
+  const present=new Set(invoices.map(i=>i.currency));
+  const views=view==='BOTH'?['EUR','USD']:[view];
+  const buckets={all:{EUR:0,USD:0},paid:{EUR:0,USD:0},pending:{EUR:0,USD:0}};
+  for(const i of invoices){
+    const cents=Math.round(totals(i.lines,i.tax,i.discount).total*100);
+    buckets.all[i.currency]+=cents;
+    buckets[i.status][i.currency]+=cents;
+  }
+  const needsRate=views.some(currency=>[...present].some(item=>item!==currency));
+  const hasRate=Number.isFinite(rate)&&rate>0;
+  const amounts={};
+  for(const [key,{EUR,USD}] of Object.entries(buckets)){
+    amounts[key]={};
+    for(const currency of views){
+      const other=currency==='EUR'?USD:EUR;
+      const native=currency==='EUR'?EUR:USD;
+      amounts[key][currency]=!other?native/100:!hasRate?null:
+        Math.round(native+(currency==='EUR'?other/rate:other*rate))/100;
+    }
+  }
+  return {amounts,views,needsRate,pendingCount:invoices.filter(i=>i.status==='pending').length,
+    original:{EUR:buckets.all.EUR/100,USD:buckets.all.USD/100}};
+}
+export const SUMMARY_RATE_URL='https://api.frankfurter.dev/v2/rate/eur/usd?providers=ecb';
+export function parseSummaryRate(payload){
+  if(!payload||payload.base!=='EUR'||payload.quote!=='USD'||!/^\d{4}-\d{2}-\d{2}$/.test(payload.date??'')||
+    !Number.isFinite(payload.rate)||payload.rate<=0||payload.rate>100)throw new Error('Tasa EUR/USD inválida');
+  return {rate:payload.rate,date:payload.date};
+}
