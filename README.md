@@ -14,14 +14,14 @@ npm test
 Servidor en puerto 3000 (configurable con `PORT`). Producción estática en GitHub Pages mediante `.github/workflows/pages.yml`.
 
 - Inicia sesión con Google o con tu cuenta existente de CYBR VIEW. La sesión solo permanece en memoria, hasta cerrar o recargar.
-- Configura el negocio, moneda EUR/USD, impuesto e instrucciones de pago.
+- Configura el negocio, la moneda predeterminada del catálogo, el impuesto y las instrucciones de pago.
 - Crea clientes, servicios y facturas. Cada guardado espera la confirmación de Firebase.
 - Sin conexión se bloquea la edición. No se mantienen colas offline.
 - Accede desde otro equipo con la misma cuenta para recuperar los registros. Los listados se actualizan cada 20 segundos; las ediciones simultáneas se protegen con ETag y producen un aviso de conflicto.
 - Mi negocio permite restaurar las últimas 20 versiones anteriores guardadas en Firebase. Este historial no es un respaldo independiente. Consulta los límites en la guía de activación.
 - Imprimir / PDF permite exportar la factura voluntariamente. No hay almacenamiento automático de registros en tu equipo.
 
-Las facturas conservan una copia del cliente y del emisor. Cambiar la moneda no convierte precios existentes. Los totales del panel corresponden a la moneda actual. No es un sistema de comprobantes fiscales electrónicos certificados.
+Las facturas conservan una copia del cliente y del emisor. En el editor, elige **Moneda de la factura → EUR o USD** antes de guardar. Cada factura conserva su moneda en Firebase, en el listado, en el HTML para correo y en la impresión/PDF. No hay conversión automática. El catálogo usa la moneda de Mi negocio; si la factura tiene otra moneda, añade una **Línea libre** con el precio deseado. Consulta los totales de EUR o USD con **Moneda de los totales**, sin sumar cifras de monedas distintas. No es un sistema de comprobantes fiscales electrónicos certificados.
 
 ## Identidad visual
 
