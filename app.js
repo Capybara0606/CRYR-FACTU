@@ -43,6 +43,39 @@ function navigate(p){if(!ready)return;page=p;query='';filter='all';render();}
 document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>navigate(b.dataset.page));$('.brand').onclick=e=>{e.preventDefault();navigate('invoices');};
 
 let summaryRate=null,summaryRateState='idle',summaryRateUntil=0;
+let summaryObserver;
+const animatedTotals=new Set();
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function animateInvoiceTotals(panel){
+  summaryObserver?.disconnect();
+  if(reducedMotion.matches||!('IntersectionObserver' in window))return;
+  summaryObserver=new IntersectionObserver((entries,observer)=>{
+    for(const entry of entries){
+      if(!entry.isIntersecting)continue;
+      const el=entry.target;
+      observer.unobserve(el);
+      const {totalKey,currency,amount}=el.dataset;
+      if(animatedTotals.has(totalKey)||!el.isConnected||reducedMotion.matches)continue;
+      animatedTotals.add(totalKey);
+      const end=Number(amount),final=el.textContent;
+      const format=new Intl.NumberFormat('es-ES',{style:'currency',currency});
+      let start;
+      el.textContent=format.format(0);
+      const tick=now=>{
+        if(!el.isConnected)return;
+        start??=now;
+        const progress=Math.min(1,(now-start)/650);
+        if(progress===1||reducedMotion.matches){el.textContent=final;return;}
+        el.textContent=format.format(end*(1-(1-progress)**3));
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+  },{threshold:0.25});
+  for(const el of panel.querySelectorAll('[data-total-key]')){
+    if(!animatedTotals.has(el.dataset.totalKey))summaryObserver.observe(el);
+  }
+}
 const summaryModes=[['EUR','Euros (EUR)'],['USD','Dólares (USD)'],['BOTH','Ambas (EUR y USD)']];
 function summaryView(){return statsCurrency||db.company.currency;}
 function paintInvoiceSummary(restoreFocus=false){
@@ -53,7 +86,10 @@ function paintInvoiceSummary(restoreFocus=false){
   const mixedUnavailable=needsRate&&!summaryRate;
   const value=key=>views.map(currency=>{
     const n=amounts[key][currency];
-    return n===null?'—':money(n,currency);
+    if(n===null)return '—';
+    const formatted=money(n,currency);
+    if(n===0)return formatted;
+    return `<span class="visually-hidden">${formatted}</span><span aria-hidden="true" data-total-key="${key}-${currency}" data-currency="${currency}" data-amount="${n}">${formatted}</span>`;
   }).join(' ≈ ');
   const originalTotals=`Importes originales: ${money(original.EUR,'EUR')} y ${money(original.USD,'USD')}.`;
   const help=needsRate?(summaryRate?
@@ -67,6 +103,7 @@ function paintInvoiceSummary(restoreFocus=false){
     <div class="stats"><div class="stat"><span class="stat-label">TOTAL FACTURADO</span><strong class="stat-value">${value('all')}</strong><small>${db.invoices.length} facturas</small></div>
     <div class="stat"><span class="stat-label">COBRADO</span><strong class="stat-value accent">${value('paid')}</strong><small>Pagos registrados</small></div>
     <div class="stat"><span class="stat-label">POR COBRAR</span><strong class="stat-value">${value('pending')}</strong><small>${pendingCount} pendientes</small></div></div>`;
+  animateInvoiceTotals(panel);
   $('#stats-currency').onchange=e=>{const next=e.target.value;if(!summaryModes.some(([code])=>code===next))return;statsCurrency=next;paintInvoiceSummary(true);};
   if(restoreFocus)$('#stats-currency').focus();
   const manual=$('#stats-manual-form');
@@ -135,6 +172,7 @@ window.addEventListener('online',()=>{setStatus('CONEXIÓN RESTABLECIDA · RECAR
 window.addEventListener('beforeunload',e=>{if(saving||page==='editor'||$('#modal').open){e.preventDefault();e.returnValue='';}});
 loginScreen('Conectando con el servicio de acceso…');
 connectAuth(async user=>{
+  animatedTotals.clear();summaryObserver?.disconnect();
   authGeneration++;ready=false;db=initial();confirmed=null;draft=null;statsCurrency=null;cloud=null;$('#modal').close();$('#cloud-logout').hidden=!user;$('#cloud-refresh').hidden=!user;
   if(!user){setStatus('SESIÓN CERRADA');loginScreen();return;}
   cloud=new CloudStore({baseUrl:firebaseConfig.databaseURL,user});await loadCloud();
